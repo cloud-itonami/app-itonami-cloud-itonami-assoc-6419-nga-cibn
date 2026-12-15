@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-assoc-6419-nga-cibn
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.cibnindustryrulecatalog.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-assoc-6419-nga-cibn")
+  (:iri-base "https://itonami.cloud/ns/cibn-industry-rule-catalog#")
+
+  (class :cibn-industry-rule-catalog/RegulatoryRule
+    (:extends [:kotoba/Resource])
+    (:implements [:cibn-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :cibn-industry-rule-catalog/entityId)
+    (:required [:cibn-industry-rule-catalog/entityId :cibn-industry-rule-catalog/ruleCode :cibn-industry-rule-catalog/ruleTitle :cibn-industry-rule-catalog/ruleCategory :cibn-industry-rule-catalog/effectiveDate :cibn-industry-rule-catalog/revisionCount :cibn-industry-rule-catalog/isActive])
+    (:invariant "A RegulatoryRule cannot exist without a governing AssociationGovernanceBody link.")
+    (:meaning "Establishes that only the AssociationGovernanceBody may publish or amend a RegulatoryRule."))
+
+  (class :cibn-industry-rule-catalog/ComplianceObligation
+    (:extends [:kotoba/Resource])
+    (:implements [:cibn-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :cibn-industry-rule-catalog/entityId)
+    (:required [:cibn-industry-rule-catalog/entityId :cibn-industry-rule-catalog/obligationCode :cibn-industry-rule-catalog/obligationDescription :cibn-industry-rule-catalog/frequency :cibn-industry-rule-catalog/deadlineDays :cibn-industry-rule-catalog/isMandatory])
+    (:invariant "ComplianceObligation.sourceRule must reference a RegulatoryRule with isActive=true.")
+    (:meaning "Ensures that every ComplianceObligation is derived from exactly one active RegulatoryRule."))
+
+  (class :cibn-industry-rule-catalog/BankingInstitution
+    (:extends [:kotoba/Resource])
+    (:implements [:cibn-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :cibn-industry-rule-catalog/entityId)
+    (:required [:cibn-industry-rule-catalog/entityId :cibn-industry-rule-catalog/institutionName :cibn-industry-rule-catalog/licenseNumber :cibn-industry-rule-catalog/incorporationDate :cibn-industry-rule-catalog/membershipTier :cibn-industry-rule-catalog/totalAssetsBillionNaira])
+    (:invariant "SanctionRecord must be linked to at least one ComplianceObligation via the audit trail.")
+    (:meaning "Guarantees that every SanctionRecord is traceable to a specific ComplianceObligation breach."))
+
+  (class :cibn-industry-rule-catalog/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:cibn-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :cibn-industry-rule-catalog/entityId)
+    (:required [:cibn-industry-rule-catalog/entityId :cibn-industry-rule-catalog/eventTimestamp :cibn-industry-rule-catalog/eventType :cibn-industry-rule-catalog/actorId :cibn-industry-rule-catalog/hashDigest :cibn-industry-rule-catalog/isVerified])
+    (:invariant "Once isVerified=true on an AuditLedgerEntry, no subsequent mutation is permitted.")
+    (:meaning "Enforces that AuditLedgerEntry records are append-only and cryptographically hash-verified."))
+
+  (class :cibn-industry-rule-catalog/AssociationGovernanceBody
+    (:extends [:kotoba/Resource])
+    (:implements [:cibn-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :cibn-industry-rule-catalog/entityId)
+    (:required [:cibn-industry-rule-catalog/entityId :cibn-industry-rule-catalog/bodyName :cibn-industry-rule-catalog/jurisdictionScope :cibn-industry-rule-catalog/foundedYear :cibn-industry-rule-catalog/quorumThreshold :cibn-industry-rule-catalog/isActive])
+    (:invariant "Any change to membershipTier must produce a corresponding AuditLedgerEntry with eventType='membership-change'.")
+    (:meaning "Maintains that BankingInstitution membership tier changes are recorded in the audit ledger."))
+
+  (class :cibn-industry-rule-catalog/SanctionRecord
+    (:extends [:kotoba/Resource])
+    (:implements [:cibn-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :cibn-industry-rule-catalog/entityId)
+    (:required [:cibn-industry-rule-catalog/entityId :cibn-industry-rule-catalog/sanctionType :cibn-industry-rule-catalog/imposedDate :cibn-industry-rule-catalog/durationMonths :cibn-industry-rule-catalog/fineAmountNaira :cibn-industry-rule-catalog/isAppealable])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "A record of disciplinary action or sanction imposed on a banking institution."))
+
+  (relation :cibn-industry-rule-catalog/ruleImposesObligation
+    (:from :cibn-industry-rule-catalog/RegulatoryRule)
+    (:to :cibn-industry-rule-catalog/ComplianceObligation)
+    (:foreign-key :cibn-industry-rule-catalog/entityId))
+
+  (relation :cibn-industry-rule-catalog/institutionSubjectToRule
+    (:from :cibn-industry-rule-catalog/BankingInstitution)
+    (:to :cibn-industry-rule-catalog/RegulatoryRule)
+    (:foreign-key :cibn-industry-rule-catalog/entityId))
+
+  (relation :cibn-industry-rule-catalog/governanceBodyOverseesRule
+    (:from :cibn-industry-rule-catalog/AssociationGovernanceBody)
+    (:to :cibn-industry-rule-catalog/RegulatoryRule)
+    (:foreign-key :cibn-industry-rule-catalog/entityId))
+
+  (relation :cibn-industry-rule-catalog/institutionReceivedSanction
+    (:from :cibn-industry-rule-catalog/BankingInstitution)
+    (:to :cibn-industry-rule-catalog/SanctionRecord)
+    (:foreign-key :cibn-industry-rule-catalog/entityId))
+
+  (relation :cibn-industry-rule-catalog/auditEntryDocumentsEvent
+    (:from :cibn-industry-rule-catalog/AuditLedgerEntry)
+    (:to :cibn-industry-rule-catalog/RegulatoryRule)
+    (:foreign-key :cibn-industry-rule-catalog/entityId))
+
+  (action :cibn-industry-rule-catalog/publish-regulatory-rule
+    (:target :cibn-industry-rule-catalog/RegulatoryRule)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Publishes a new CIBN self-regulatory rule into the catalog and activates it."))
+
+  (action :cibn-industry-rule-catalog/record-compliance-violation
+    (:target :cibn-industry-rule-catalog/SanctionRecord)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates a sanction record when a banking institution violates a compliance obligation."))
+
+  (action :cibn-industry-rule-catalog/append-audit-ledger-entry
+    (:target :cibn-industry-rule-catalog/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Appends an immutable, hash-verified entry to the compliance audit ledger."))
+
+  (action :cibn-industry-rule-catalog/update-institution-membership
+    (:target :cibn-industry-rule-catalog/BankingInstitution)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Updates the CIBN membership tier or status of a banking institution."))
+
+  (action :cibn-industry-rule-catalog/deactivate-regulatory-rule
+    (:target :cibn-industry-rule-catalog/RegulatoryRule)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Marks a regulatory rule as inactive and records the deactivation in the audit ledger."))
+
+)
